@@ -415,13 +415,24 @@ jobs:
           fi
 
           # Put back the images the release held before this run, so a failed
-          # rerun leaves it as complete as it was.
+          # rerun leaves it as complete as it was. Only those it no longer
+          # holds byte for byte: --clobber deletes before it uploads, so
+          # re-uploading an intact image only risks losing it.
           backup="${RUNNER_TEMP}/release-files-before"
           if [ -f "${RUNNER_TEMP}/release-files-before-complete" ] &&
              compgen -G "$backup/*.bin" > /dev/null; then
-            echo "restoring the images $TAG held before this run"
-            gh release upload "$TAG" --repo "$REPO" --clobber "$backup"/*.bin \
-              || echo "::warning::could not restore the release's earlier images"
+            now=$(gh api "repos/$REPO/releases/tags/$TAG" \
+                    --jq '.assets[] | "\(.name) \(.digest)"' 2>/dev/null) || now=""
+            restore=()
+            for f in "$backup"/*.bin; do
+              sum=$(sha256sum "$f" | cut -d' ' -f1)
+              grep -qxF "$(basename "$f") sha256:$sum" <<< "$now" || restore+=("$f")
+            done
+            if [ "${#restore[@]}" -gt 0 ]; then
+              echo "restoring ${#restore[@]} image(s) $TAG held before this run"
+              gh release upload "$TAG" --repo "$REPO" --clobber "${restore[@]}" \
+                || echo "::warning::could not restore the release's earlier images"
+            fi
           fi
 
           # The branch did not exist before this run, so "restoring" it means

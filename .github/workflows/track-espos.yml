@@ -137,7 +137,8 @@ jobs:
             # away. Committer as well as author, as in the cleanup below. Only
             # here, once the run is sure to push the branch again.
             BOT="41898282+github-actions[bot]@users.noreply.github.com"
-            AUTHORS=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...track-espos-$TAG" \
+            # Every page: one compare page lists at most 250 commits.
+            AUTHORS=$(gh api --paginate "repos/$GITHUB_REPOSITORY/compare/main...track-espos-$TAG?per_page=100" \
                         --jq '.commits[] | .commit.author.email, .commit.committer.email' \
                         | sort -u) || AUTHORS=unknown
             # Empty: the branch is already in main (a merged earlier bump).
