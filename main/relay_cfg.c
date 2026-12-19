@@ -24,11 +24,11 @@ static bool next_field(const char **s, char *out, size_t out_len, bool *too_long
     if (!*s) return false;
     const char *end = strchr(*s, ',');
     size_t len = end ? (size_t)(end - *s) : strlen(*s);
+    // Truncated rather than left unfilled, so an error message can quote it.
     *too_long = len >= out_len;
-    if (!*too_long) {
-        memcpy(out, *s, len);
-        out[len] = '\0';
-    }
+    size_t copy = *too_long ? out_len - 1 : len;
+    memcpy(out, *s, copy);
+    out[copy] = '\0';
     *s = end ? end + 1 : NULL;
     return true;
 }
@@ -61,7 +61,7 @@ bool relay_cfg_parse(relay_cfg_t *cfg, const char *pins, const char *names, cons
     for (int i = 0; i < RELAY_MAX; i++) cfg->partner[i] = -1;
     if (err && err_len) err[0] = '\0';
 
-    char f[RELAY_NAME_MAX + 2];
+    char f[RELAY_NAME_MAX + 1];
     bool too_long;
     const char *s = pins;
     int n = 0;

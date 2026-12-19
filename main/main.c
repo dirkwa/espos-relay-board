@@ -10,6 +10,7 @@
 // ordering of PUTs, REST calls and timeouts can close both relays of a pair.
 #include <stdatomic.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "cJSON.h"
@@ -82,9 +83,13 @@ static void set_relay(int i, bool on)
         }
         // A motor still turning when its polarity flips sends a current spike
         // through the contacts; let it stop first.
-        int64_t wait_us = s_r[p].released_us + (int64_t)s_dead_ms * 1000 - esp_timer_get_time();
-        if (s_r[p].released_us && wait_us > 0) vTaskDelay(pdMS_TO_TICKS(wait_us / 1000 + 1));
-        drive(p, false);
+        // Checked again after each delay: a tick-rounded vTaskDelay can wake
+        // a tick early.
+        int64_t until = s_r[p].released_us + (int64_t)s_dead_ms * 1000;
+        while (s_r[p].released_us && esp_timer_get_time() < until) {
+            int64_t left_ms = (until - esp_timer_get_time()) / 1000 + 1;
+            vTaskDelay(pdMS_TO_TICKS(left_ms) + 1);
+        }
     }
     if (!atomic_load(&s_r[i].on)) ESP_LOGI(TAG, "%s on", s_cfg.name[i]);
     drive(i, true);
@@ -186,19 +191,11 @@ static esp_err_t relays_get(httpd_req_t *req)
 static esp_err_t relays_post(httpd_req_t *req)
 {
     if (!espos_httpd_require_json(req)) return ESP_OK;
-    char body[128];
-    if (req->content_len >= sizeof(body)) {
-        return espos_httpd_send_error(req, "413 Content Too Large", "too_large", "body over 127 bytes");
-    }
-    size_t got = 0;
-    while (got < req->content_len) {
-        int r = httpd_req_recv(req, body + got, req->content_len - got);
-        if (r == HTTPD_SOCK_ERR_TIMEOUT) continue;
-        if (r <= 0) return ESP_FAIL;
-        got += (size_t)r;
-    }
-    body[got] = '\0';
-    cJSON *root = cJSON_Parse(body);
+    char *body = NULL;
+    size_t len = 0;
+    if (espos_httpd_read_body(req, &body, &len) != ESP_OK) return ESP_FAIL;
+    cJSON *root = cJSON_ParseWithLength(body, len);
+    free(body);
     const cJSON *rel = cJSON_GetObjectItemCaseSensitive(root, "relay");
     const cJSON *on = cJSON_GetObjectItemCaseSensitive(root, "on");
     int idx = -1;
