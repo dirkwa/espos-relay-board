@@ -1,0 +1,5 @@
+## Everything espOS comes from the espos/ submodule through the prologue.
+## cJSON left the IDF core in 6.0; pinned to the version espOS pins.
+dependencies:
+  idf: ">=6.1.0,<6.2.0"
+  espressif/cjson: "==1.7.19~2"
