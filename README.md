@@ -20,7 +20,8 @@ switches it on, `false` off; the device publishes the real state after every
 change and every 30 s. A relay without a name takes the board's hostname:
 `<hostname>Relay1`, `<hostname>Relay2`, ..., with only the hostname's letters
 and digits (`espos-e3b8` gives `espose3b8Relay1`). So two boards on one
-server never publish the same path, as long as their hostnames differ. Name
+server never publish the same path, as long as their hostnames differ in
+their first 18 letters and digits (`relay-port` and `relayport` do not). Name
 the relays to get short, stable paths that a hostname change does not move.
 
 ## Settings
