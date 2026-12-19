@@ -356,7 +356,7 @@ jobs:
           touch "${RUNNER_TEMP}/release-files-before-complete"
           echo "backed up $count image(s) already on $TAG"
 
-      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
+      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
           # Named explicitly: on a workflow_call there is no release event.
           tag_name: ${{ inputs.tag || github.event.release.tag_name }}
