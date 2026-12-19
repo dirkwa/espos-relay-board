@@ -33,10 +33,11 @@ In the device's web UI, Config, **Relays**:
 | Pair maximum on time | 90 s | A paired relay switches off after this long; 0 for never. |
 
 GPIOs, names and pairs apply after a restart. A setting the firmware cannot use
-(a flash pin, a GPIO twice, a pair with a relay that does not exist) leaves
-every relay off, and `GET /api/v1/app/relays` says why. Relays the firmware
-does not drive (before boot, or with GPIOs it refuses) depend on the board:
-its driver inputs need a resistor that holds them off.
+switches nothing, and `GET /api/v1/app/relays` says why. With bad names or
+pairs the relays are held off; with a bad GPIO list (a flash pin, a GPIO
+twice) the firmware drives no pin at all. An undriven relay, then or before
+boot, depends on the board: its driver input needs a resistor that holds it
+off.
 
 ### Example: two groups of blinds
 
