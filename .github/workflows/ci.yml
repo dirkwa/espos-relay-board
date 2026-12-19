@@ -112,11 +112,24 @@ jobs:
         run: |
           set -euo pipefail
           found=$(sed 's/\x1b\[[0-9;]*[mK]//g' build.log | awk '
+            # ESP-IDF 6.1 checks its own esp_wifi and wpa_supplicant, which
+            # use each other private include directories, and warns in every
+            # esp32 build. Only that pair, in IDF own components, passes; the
+            # same check on a component of ours still fails the build.
+            function idf_wifi_pair(t,   root) {
+              if (!match(t, /^CMake Warning at [^ ]*\/tools\/cmake\/component_validation\.cmake:/)) return 0
+              root = substr(t, 18, RLENGTH - 17)
+              sub(/\/tools\/cmake\/component_validation\.cmake:$/, "", root)
+              if (index(t, "directory \047" root "/components/esp_wifi/") == 0 &&
+                  index(t, "directory \047" root "/components/wpa_supplicant/") == 0) return 0
+              return t ~ /belongs to component (esp_wifi|wpa_supplicant) but is being used by component (esp_wifi|wpa_supplicant)\./
+            }
             pending {
               text = text " " $0
-              if (++n == 3) {
+              # A CMake message ends at a blank line; its wrap depends on the path.
+              if ($0 ~ /^[ \t]*$/ || ++n == 8) {
                 gsub(/[ \t]+/, " ", text)
-                if (text !~ /generating a development RSA-3072 signing key/ &&
+                if (text !~ /generating a development RSA-3072 signing key/ && !idf_wifi_pair(text) &&
                     text !~ /Missing kconfig option\. Re-run the build process/ &&
                     text !~ /tools\/cmake\/build\.cmake:[0-9]+ \(message\): Call Stack/) print text
                 pending = 0
