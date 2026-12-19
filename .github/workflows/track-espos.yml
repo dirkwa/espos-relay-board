@@ -109,11 +109,15 @@ jobs:
             skip "Already pinned to $TAG ($TARGET)."
           fi
           # Closed counts too, looked up by head name: a declined bump is not
-          # reopened daily, even after its branch was deleted with the PR. Only
-          # PRs from this repository count. --limit because gh returns 30 by
+          # reopened daily, even after its branch was deleted with the PR. A
+          # tag named by hand counts only an open PR, so a deliberate rollback
+          # to a tag that was bumped to before still goes through. Only PRs
+          # from this repository count. --limit because gh returns 30 by
           # default, and a match past that would reopen a declined bump.
+          STATE=all
+          [ "$EXPLICIT" = yes ] && STATE=open
           PRS=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "track-espos-$TAG" \
-                  --state all --limit 1000 --json number,isCrossRepository \
+                  --state "$STATE" --limit 1000 --json number,isCrossRepository \
                   --jq 'map(select(.isCrossRepository == false)) | length')
           if [ "$PRS" -gt 0 ]; then
             skip "track-espos-$TAG already has a PR."
@@ -125,9 +129,10 @@ jobs:
             skip "$TAG does not contain the pinned espOS commit $PINNED; not moving automatically."
           fi
           if git ls-remote --exit-code --heads origin "track-espos-$TAG" >/dev/null; then
-            # A branch with no PR is what a run that failed after its push
-            # leaves behind. Nobody can have reviewed it, so start over. Only
-            # here, once the run is sure to push the branch again.
+            # A branch with no open PR is what a run that failed after its push
+            # leaves behind, or a rollback's earlier bump whose PR is closed.
+            # Either way it is not under review, so start over. Only here,
+            # once the run is sure to push the branch again.
             echo "Removing track-espos-$TAG, left without a PR by an earlier run."
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/track-espos-$TAG"
           fi
