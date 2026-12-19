@@ -315,10 +315,12 @@ jobs:
             # The branch goes too, unless someone pushed work onto it: a bump
             # that needed hand-work may hold commits worth keeping. Committer as
             # well as author, because an amend or rebase keeps the bot as author.
-            AUTHORS=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUM/commits" \
-                        --jq '.[] | .commit.author.email, .commit.committer.email' \
+            # Compared with main, not the PR's commit list, which stops at
+            # 250: a branch longer than that must not lose work past it.
+            AUTHORS=$(gh api --paginate "repos/$GITHUB_REPOSITORY/compare/main...$REF?per_page=100" \
+                        --jq '.commits[] | .commit.author.email, .commit.committer.email' \
                         | sort -u) || AUTHORS=unknown
-            if [ "$AUTHORS" = "$BOT" ]; then
+            if [ -z "$AUTHORS" ] || [ "$AUTHORS" = "$BOT" ]; then
               gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$REF" \
                 || echo "::warning::Could not delete $REF."
             else

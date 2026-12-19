@@ -421,13 +421,27 @@ jobs:
           backup="${RUNNER_TEMP}/release-files-before"
           if [ -f "${RUNNER_TEMP}/release-files-before-complete" ] &&
              compgen -G "$backup/*.bin" > /dev/null; then
-            now=$(gh api "repos/$REPO/releases/tags/$TAG" \
-                    --jq '.assets[] | "\(.name) \(.digest)"' 2>/dev/null) || now=""
-            restore=()
-            for f in "$backup"/*.bin; do
-              sum=$(sha256sum "$f" | cut -d' ' -f1)
-              grep -qxF "$(basename "$f") sha256:$sum" <<< "$now" || restore+=("$f")
+            # Without a reading of the release, nothing counts as damaged:
+            # --clobber on an image that is in fact intact only risks it.
+            now="" read_ok=0
+            for attempt in 1 2 3; do
+              if now=$(gh api "repos/$REPO/releases/tags/$TAG" \
+                         --jq '.assets[] | "\(.name) \(.digest)"' 2>/dev/null); then
+                read_ok=1
+                break
+              fi
+              sleep $((attempt * 5))
             done
+            restore=()
+            if [ "$read_ok" = 1 ]; then
+              for f in "$backup"/*.bin; do
+                sum=$(sha256sum "$f" | cut -d' ' -f1)
+                grep -qxF "$(basename "$f") sha256:$sum" <<< "$now" || restore+=("$f")
+              done
+            else
+              echo "::warning::could not read the assets of $TAG; restoring none." \
+                   "Check the release by hand: $backup held its earlier images."
+            fi
             if [ "${#restore[@]}" -gt 0 ]; then
               echo "restoring ${#restore[@]} image(s) $TAG held before this run"
               gh release upload "$TAG" --repo "$REPO" --clobber "${restore[@]}" \
