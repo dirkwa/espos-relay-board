@@ -87,8 +87,9 @@ esptool --chip esp32 --port <your port> write-flash 0x0 relay-board-esp32-<versi
 
 1. On a phone or laptop, join the open WiFi network named **`espOS-`**
    followed by four characters.
-2. Open <http://192.168.4.1/> in the browser if the page does not open by
-   itself.
+2. The setup page usually opens by itself. If it does not, open a browser
+   and go to the **router** (or **gateway**) address shown in your phone's or
+   laptop's details for that WiFi network.
 3. Choose your boat's WiFi and enter its password. The board joins it and the
    setup network goes away.
 
