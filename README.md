@@ -65,13 +65,9 @@ curl -X POST http://<device>/api/v1/app/relays -H "Authorization: Bearer $KEY" \
 
 ## Flashing the LC-Relay-ESP32-4R-A2
 
-The board has no USB port. Use a USB-serial adapter set to 3.3 V logic on the
-programming header: GND to GND, TX to RX, RX to TX, and power from the
-adapter's 5 V or the 7-30 V terminal (never from 230 V while flashing).
-Bridge IO0 to GND and reset to enter the download mode, flash
-`relay-board-esp32-<version>-merged.bin` at offset `0x0`, remove the bridge
-and reset. The device then opens the espOS setup WiFi. Later updates come over
-the air.
+The board has no USB port: the first flash needs a 3.3 V USB-serial adapter
+on the programming header, and every update after that goes over WiFi.
+[docs/flashing.md](docs/flashing.md) walks through it step by step.
 
 ## Build
 

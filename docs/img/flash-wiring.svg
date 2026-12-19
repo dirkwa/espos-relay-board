@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 385" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <title>Wiring a 3.3 V USB-serial adapter to the LC-Relay-ESP32-4R-A2 programming header</title>
+  <rect width="640" height="385" fill="#ffffff"/>
+
+  <!-- USB-serial adapter -->
+  <rect x="20" y="70" width="170" height="190" rx="8" fill="#eef2f7" stroke="#334155" stroke-width="2"/>
+  <text x="105" y="95" text-anchor="middle" font-weight="bold">USB-serial adapter</text>
+  <text x="105" y="114" text-anchor="middle" fill="#b91c1c">set to 3.3 V</text>
+  <rect x="0" y="150" width="28" height="40" rx="3" fill="#94a3b8" stroke="#334155"/>
+  <text x="14" y="215" text-anchor="middle" font-size="11">USB</text>
+  <g font-family="monospace">
+    <text x="178" y="164" text-anchor="end">GND</text>
+    <text x="178" y="199" text-anchor="end">TXD</text>
+    <text x="178" y="234" text-anchor="end">RXD</text>
+    <text x="178" y="254" text-anchor="end" fill="#94a3b8" font-size="11">VCC: not used</text>
+  </g>
+  <circle cx="190" cy="160" r="5" fill="#111827"/>
+  <circle cx="190" cy="195" r="5" fill="#111827"/>
+  <circle cx="190" cy="230" r="5" fill="#111827"/>
+
+  <!-- Board header -->
+  <rect x="400" y="20" width="220" height="305" rx="8" fill="#ecfdf5" stroke="#334155" stroke-width="2"/>
+  <text x="510" y="44" text-anchor="middle" font-weight="bold">Programming header</text>
+  <text x="510" y="62" text-anchor="middle" font-size="12">right of the ESP32 module</text>
+  <rect x="420" y="75" width="44" height="225" rx="4" fill="#1f2937"/>
+  <g font-family="monospace">
+    <!-- pin 6 at top, pin 1 at bottom; 35 px pitch -->
+    <circle cx="442" cy="95" r="8" fill="#f59e0b"/><text x="478" y="100">6  5V</text><text x="545" y="100" fill="#94a3b8" font-size="12">free</text>
+    <circle cx="442" cy="130" r="8" fill="#f59e0b"/><text x="478" y="135">5  TX</text>
+    <circle cx="442" cy="165" r="8" fill="#f59e0b"/><text x="478" y="170">4  RX</text>
+    <circle cx="442" cy="200" r="8" fill="#f59e0b"/><text x="478" y="205">3  GND</text>
+    <circle cx="442" cy="235" r="8" fill="#f59e0b"/><text x="478" y="240">2  GND</text>
+    <circle cx="442" cy="270" r="8" fill="#f59e0b"/><text x="478" y="275">1  IO0</text><text x="545" y="275" fill="#94a3b8" font-size="12">free</text>
+  </g>
+  <text x="510" y="317" text-anchor="middle" font-size="11">pin 1 is the bottom pin</text>
+
+  <!-- Wires -->
+  <polyline points="190,160 300,160 300,200 434,200" fill="none" stroke="#111827" stroke-width="3"/>
+  <polyline points="190,195 320,195 320,165 434,165" fill="none" stroke="#16a34a" stroke-width="3"/>
+  <polyline points="190,230 340,230 340,130 434,130" fill="none" stroke="#2563eb" stroke-width="3"/>
+  <text x="255" y="152" font-size="12">GND → GND</text>
+  <text x="225" y="187" font-size="12" fill="#16a34a">TXD → RX</text>
+  <text x="225" y="250" font-size="12" fill="#2563eb">RXD → TX</text>
+
+  <text x="20" y="355" font-size="13">Power the board from its DC 7-30 V terminal, never from mains while the adapter is connected.</text>
+  <text x="20" y="375" font-size="13">Pin numbers as measured on one board: check pins 2 and 3 against GND before wiring.</text>
+</svg>
