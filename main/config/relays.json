@@ -2,19 +2,19 @@
   "namespace": "relays",
   "version": 1,
   "title": "Relays",
-  "description": "The board's relays, each a Signal K switch. Pins, names and pairs take effect after a restart.",
+  "description": "The board's relays, each a Signal K switch. Changes take effect after a restart.",
   "keys": [
-    { "name": "pins", "type": "string", "default": "32,33,25,26", "maxLength": 48, "pattern": "^[0-9]{1,2}(,[0-9]{1,2}){0,7}$",
+    { "name": "pins", "type": "string", "restart_required": true, "default": "32,33,25,26", "maxLength": 48, "pattern": "^[0-9]{1,2}(,[0-9]{1,2}){0,7}$",
       "title": "Relay GPIOs", "description": "One GPIO per relay, comma separated, up to 8. The default is the LC-Relay-ESP32-4R-A2 (K1 to K4)." },
-    { "name": "names", "type": "string", "default": "", "maxLength": 200, "pattern": "^([a-zA-Z][a-zA-Z0-9]{0,23}(,[a-zA-Z][a-zA-Z0-9]{0,23}){0,7})?$",
-      "title": "Relay names", "description": "Comma separated, in the order of the GPIOs. Each relay is electrical.switches.<name>.state. Empty or missing names become relay1, relay2, ..." },
-    { "name": "active_low", "type": "bool", "default": false,
+    { "name": "names", "type": "string", "restart_required": true, "default": "", "maxLength": 200, "pattern": "^([a-zA-Z][a-zA-Z0-9]{0,23}(,[a-zA-Z][a-zA-Z0-9]{0,23}){0,7})?$",
+      "title": "Relay names", "description": "Comma separated, in the order of the GPIOs. Each relay is electrical.switches.<name>.state. A relay without a name takes the hostname: <hostname>Relay1, <hostname>Relay2, ... (letters and digits only). With several boards on one server, name the relays or give each board its own hostname." },
+    { "name": "active_low", "type": "bool", "restart_required": true, "default": false,
       "title": "Relays switch on a low level", "description": "On when a relay energizes on a low GPIO level, off when it energizes on a high level." },
-    { "name": "pairs", "type": "string", "default": "", "maxLength": 32, "pattern": "^([1-8]-[1-8](,[1-8]-[1-8]){0,3})?$",
+    { "name": "pairs", "type": "string", "restart_required": true, "default": "", "maxLength": 32, "pattern": "^([1-8]-[1-8](,[1-8]-[1-8]){0,3})?$",
       "title": "Interlocked pairs", "description": "Relays that must never be on together, such as up and down of a blind or a motor's two directions: \"1-2,3-4\". Switching one on switches its partner off first and waits the reversal pause." },
-    { "name": "pair_dead_ms", "type": "int", "default": 500, "min": 100, "max": 5000, "unit": "ms",
+    { "name": "pair_dead_ms", "type": "int", "restart_required": true, "default": 500, "min": 100, "max": 5000, "unit": "ms",
       "title": "Reversal pause", "description": "How long both relays of a pair stay off before the other one switches on." },
-    { "name": "pair_max_run_s", "type": "int", "default": 90, "min": 0, "max": 3600, "unit": "s",
+    { "name": "pair_max_run_s", "type": "int", "restart_required": true, "default": 90, "min": 0, "max": 3600, "unit": "s",
       "title": "Pair maximum on time", "description": "A relay of a pair switches off after this long. 0 keeps it on until told otherwise." }
   ]
 }

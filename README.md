@@ -17,7 +17,11 @@ Any ESP32 board with relays on GPIOs works: the pins are a setting.
 
 Relay `n` is `electrical.switches.<name>.state`, a boolean. A PUT of `true`
 switches it on, `false` off; the device publishes the real state after every
-change and every 30 s. Names default to `relay1`, `relay2`, ...
+change and every 30 s. A relay without a name takes the board's hostname:
+`<hostname>Relay1`, `<hostname>Relay2`, ..., with only the hostname's letters
+and digits (`espos-e3b8` gives `espose3b8Relay1`). So two boards on one
+server never publish the same path, as long as their hostnames differ. Name
+the relays to get short, stable paths that a hostname change does not move.
 
 ## Settings
 
@@ -26,13 +30,14 @@ In the device's web UI, Config, **Relays**:
 | Setting | Default | Meaning |
 |---|---|---|
 | Relay GPIOs | `32,33,25,26` | One GPIO per relay, up to 8. The default is the LC-Relay-ESP32-4R-A2, K1 to K4. |
-| Relay names | (empty) | Comma separated, in GPIO order; each names its Signal K path. |
+| Relay names | (empty) | Comma separated, in GPIO order; each names its Signal K path. Unnamed relays take the hostname (see above). |
 | Relays switch on a low level | off | On when a relay energizes on a low GPIO level, off when it energizes on a high level. |
 | Interlocked pairs | (empty) | e.g. `1-2,3-4`. Switching one relay of a pair on switches its partner off first. |
 | Reversal pause | 500 ms | How long both relays of a pair stay off before the other one closes. |
 | Pair maximum on time | 90 s | A paired relay switches off after this long; 0 for never. |
 
-GPIOs, names and pairs apply after a restart. A setting the firmware cannot use
+Every relay setting applies after a restart, and the web UI offers one when
+a setting changes. A setting the firmware cannot use
 switches nothing, and `GET /api/v1/app/relays` says why. With bad names or
 pairs the relays are held off; with a bad GPIO list (a flash pin, a GPIO
 twice) the firmware drives no pin at all. An undriven relay, then or before

@@ -17,6 +17,7 @@
 #include "driver/gpio.h"
 #include "esp_event.h"
 #include "esp_log.h"
+#include "esp_mac.h"
 #include "esp_timer.h"
 #include "espos.h"
 #include "espos_cfg_keys.h"
@@ -257,14 +258,22 @@ static void load_config(void)
     espos_config_get_bool(ESPOS_CFG_NS_RELAYS, ESPOS_CFG_RELAYS_ACTIVE_LOW, &s_active_low);
     espos_config_get_i32(ESPOS_CFG_NS_RELAYS, ESPOS_CFG_RELAYS_PAIR_DEAD_MS, &s_dead_ms);
     espos_config_get_i32(ESPOS_CFG_NS_RELAYS, ESPOS_CFG_RELAYS_PAIR_MAX_RUN_S, &s_max_run_s);
+    // Unnamed relays take the board's name, so two boards on one server do
+    // not publish the same paths. The network is not up yet, so the id and
+    // the default hostname are worked out the way espos_net does.
+    char id[5] = "0000", host[33] = "";
+    uint8_t mac[6];
+    if (esp_read_mac(mac, ESP_MAC_BASE) == ESP_OK) snprintf(id, sizeof(id), "%02x%02x", mac[4], mac[5]);
+    espos_config_get_str(ESPOS_CFG_NS_NET, ESPOS_CFG_NET_HOSTNAME, host, sizeof(host), NULL);
+    if (!host[0]) snprintf(host, sizeof(host), "espos-%s", id);
     // A bad setting leaves every relay unconfigured rather than guessing: the
     // device stays online, and GET /api/v1/app/relays says what to fix.
-    if (!relay_cfg_parse(&s_cfg, pins, names, pairs, pin_ok, s_cfg_err, sizeof(s_cfg_err))) {
+    if (!relay_cfg_parse(&s_cfg, pins, names, pairs, host, id, pin_ok, s_cfg_err, sizeof(s_cfg_err))) {
         ESP_LOGE(TAG, "relay settings refused, no relay is switched: %s", s_cfg_err);
         // Names or pairs may be what is wrong while the GPIOs are fine: then
         // the relays are still held off rather than left to float.
         relay_cfg_t pins_only;
-        if (relay_cfg_parse(&pins_only, pins, NULL, NULL, pin_ok, NULL, 0)) {
+        if (relay_cfg_parse(&pins_only, pins, NULL, NULL, NULL, NULL, pin_ok, NULL, 0)) {
             for (int i = 0; i < pins_only.n; i++) {
                 gpio_set_level(pins_only.pin[i], s_active_low);
                 gpio_config_t out = { .pin_bit_mask = 1ULL << pins_only.pin[i], .mode = GPIO_MODE_OUTPUT };
