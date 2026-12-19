@@ -29,8 +29,10 @@ to get short, stable paths that a hostname change does not move.
 
 Upgrading from 0.1.x: unnamed relays used to be `relay1`, `relay2`, ... and
 now take the hostname, so automations on the old paths stop reaching them.
-To keep the old paths, set **Relay names** to `relay1,relay2,relay3,relay4`
-(as many as there are relays).
+To keep the old paths, give every unnamed relay its old name in **Relay
+names** and leave the names you set as they are: with nothing set that is
+`relay1,relay2,relay3,relay4` (as many as there are relays), and with
+`pump` set only for the first one it is `pump,relay2,relay3,relay4`.
 
 ## Settings
 
