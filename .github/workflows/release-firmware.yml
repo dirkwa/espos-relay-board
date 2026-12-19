@@ -368,14 +368,18 @@ jobs:
           snapshot="${RUNNER_TEMP}/release-assets-before"
 
           # The attach step can fail after every upload went through (on the
-          # asset list it reads last). If the release holds every image at
-          # its size, the mirror matches it and stays.
+          # asset list it reads last). If the release holds every image byte
+          # for byte, by the SHA-256 GitHub computes for each asset, the mirror
+          # matches it and stays. A size match is not enough: a rerun of the
+          # tag can build a different image of the same size, and an asset
+          # without a digest counts as missing.
           if compgen -G "dist/*.bin" > /dev/null &&
-             have=$(gh release view "$TAG" --repo "$REPO" --json assets \
-                      --jq '.assets[] | "\(.name) \(.size)"' 2>/dev/null); then
+             have=$(gh api "repos/$REPO/releases/tags/$TAG" \
+                      --jq '.assets[] | "\(.name) \(.digest)"' 2>/dev/null); then
             missing=0
             for f in dist/*.bin; do
-              grep -qxF "$(basename "$f") $(stat -c%s "$f")" <<< "$have" || missing=1
+              sum=$(sha256sum "$f" | cut -d' ' -f1)
+              grep -qxF "$(basename "$f") sha256:$sum" <<< "$have" || missing=1
             done
             if [ "$missing" = 0 ]; then
               echo "release $TAG has every image; the mirror stays"
