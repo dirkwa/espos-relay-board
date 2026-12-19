@@ -162,7 +162,8 @@ static void on_stream_connected(void *arg, esp_event_base_t base, int32_t id, vo
     post(-1, false);
 }
 
-// GET /api/v1/app/relays
+// The settings error travels with the (then empty) list, so the page or
+// curl that finds no relays also learns which setting to fix.
 static esp_err_t relays_get(httpd_req_t *req)
 {
     cJSON *root = cJSON_CreateObject();
@@ -200,8 +201,9 @@ static esp_err_t relays_post(httpd_req_t *req)
     const cJSON *on = cJSON_GetObjectItemCaseSensitive(root, "on");
     int idx = -1;
     if (cJSON_IsNumber(rel)) {
-        idx = (int)rel->valuedouble - 1;
-        if (idx < 0 || idx >= s_cfg.n || rel->valuedouble != idx + 1) idx = -1;
+        // Range first: casting a double outside int's range is undefined.
+        double v = rel->valuedouble;
+        if (v >= 1 && v <= s_cfg.n && v == (int)v) idx = (int)v - 1;
     } else if (cJSON_IsString(rel)) {
         for (int i = 0; i < s_cfg.n; i++) {
             if (strcmp(rel->valuestring, s_cfg.name[i]) == 0) idx = i;

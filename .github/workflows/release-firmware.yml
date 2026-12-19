@@ -73,6 +73,9 @@ jobs:
       # target and channel.
       name: relay-board-${{ matrix.target }}
       tag: ${{ inputs.tag || github.event.release.tag_name }}
+      # The tag's commit, not the dispatching branch's: a re-run for an older
+      # tag would otherwise build today's code under the old version.
+      ref: ${{ inputs.tag || github.event.release.tag_name }}
       # Distinct per leg: two legs uploading one artifact name is an error on
       # upload-artifact v4+.
       artifact: firmware-${{ matrix.target }}

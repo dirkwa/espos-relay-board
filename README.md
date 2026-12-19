@@ -51,12 +51,13 @@ pause and lowers it.
 
 ## Without a Signal K server
 
-The REST API takes the web UI's login or the device's API key:
+The REST API takes the web UI's login or, once `httpd.api_key` is set, the
+device's API key (espOS `docs/rest-api.md`):
 
 ```sh
-curl http://<device>/api/v1/app/relays
-curl -X POST http://<device>/api/v1/app/relays -H 'Content-Type: application/json' \
-     -d '{"relay": "blinds1Up", "on": true}'      # or "relay": 1
+curl -H "Authorization: Bearer $KEY" http://<device>/api/v1/app/relays
+curl -X POST http://<device>/api/v1/app/relays -H "Authorization: Bearer $KEY" \
+     -H 'Content-Type: application/json' -d '{"relay": "blinds1Up", "on": true}'   # or "relay": 1
 ```
 
 ## Flashing the LC-Relay-ESP32-4R-A2
