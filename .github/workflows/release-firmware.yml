@@ -329,6 +329,25 @@ jobs:
             echo "  https://raw.githubusercontent.com/${REPO}/release-assets/${TAG}/$(basename "$f")"
           done
 
+      # On a rerun the attach step deletes each same-name asset before it
+      # uploads the new one, so a failed upload would leave a release that was
+      # complete with a gap. Keep a copy for the rollback below to put back.
+      - name: back up the release's current images
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          backup="${RUNNER_TEMP}/release-files-before"
+          mkdir -p "$backup"
+          count=$(gh api "repos/$REPO/releases/tags/$TAG" \
+                    --jq '[.assets[] | select(.name | endswith(".bin"))] | length')
+          if [ "$count" -gt 0 ]; then
+            gh release download "$TAG" --repo "$REPO" --pattern '*.bin' --dir "$backup"
+          fi
+          echo "backed up $count image(s) already on $TAG"
+
       - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           # Named explicitly: on a workflow_call there is no release event.
@@ -385,6 +404,15 @@ jobs:
               echo "release $TAG has every image; the mirror stays"
               exit 0
             fi
+          fi
+
+          # Put back the images the release held before this run, so a failed
+          # rerun leaves it as complete as it was.
+          backup="${RUNNER_TEMP}/release-files-before"
+          if compgen -G "$backup/*.bin" > /dev/null; then
+            echo "restoring the images $TAG held before this run"
+            gh release upload "$TAG" --repo "$REPO" --clobber "$backup"/*.bin \
+              || echo "::warning::could not restore the release's earlier images"
           fi
 
           # The branch did not exist before this run, so "restoring" it means

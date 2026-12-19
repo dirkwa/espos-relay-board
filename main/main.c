@@ -257,7 +257,10 @@ static void load_config(void)
 
 void app_main(void)
 {
+    // Without the queue and its consumer no command can work: stop at boot,
+    // relays never driven, rather than accept commands nothing carries out.
     s_q = xQueueCreate(16, sizeof(cmd_t));
+    ESP_ERROR_CHECK(s_q ? ESP_OK : ESP_ERR_NO_MEM);
     // Relays to a known off before the network: espos_start_network() can
     // take seconds, and a floating input may read as on to the driver.
     ESP_ERROR_CHECK(espos_init());
@@ -276,7 +279,7 @@ void app_main(void)
             ESP_LOGI(TAG, "%s on GPIO %d", s_cfg.name[i], s_cfg.pin[i]);
         }
     }
-    xTaskCreate(control_task, "relays", 3072, NULL, 5, NULL);
+    ESP_ERROR_CHECK(xTaskCreate(control_task, "relays", 3072, NULL, 5, NULL) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
 
     ESP_ERROR_CHECK(espos_start_network());
     for (int i = 0; i < s_cfg.n; i++) {
