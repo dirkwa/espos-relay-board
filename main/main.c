@@ -38,6 +38,7 @@ typedef struct {
     atomic_bool on;       /* written by the control task, read by the REST handler */
     int64_t off_at_us;    /* 0 = no maximum on time running */
     int64_t released_us;  /* when it last switched off, for its partner's pause */
+    int64_t pending_us;   /* 0, or when a switch-on waiting out the pause goes ahead */
     char path[PATH_MAX_LEN];
 } relay_t;
 
@@ -65,11 +66,22 @@ static void drive(int i, bool on)
     atomic_store(&s_r[i].on, on);
 }
 
-// The only caller of drive() with on = true, and it always opens the partner
-// first: the interlock lives here and nowhere else.
+static void switch_on(int i)
+{
+    int p = s_cfg.partner[i];
+    if (!atomic_load(&s_r[i].on)) ESP_LOGI(TAG, "%s on", s_cfg.name[i]);
+    drive(i, true);
+    // Each on restarts the clock, so a switch held on by repeated PUTs stays on.
+    s_r[i].off_at_us = (p >= 0 && s_max_run_s > 0) ? esp_timer_get_time() + (int64_t)s_max_run_s * 1000000 : 0;
+}
+
+// The only way a relay is switched on (directly or, after a reversal pause,
+// by control_task), and it always opens the partner first: the interlock
+// lives here and nowhere else.
 static void set_relay(int i, bool on)
 {
     int p = s_cfg.partner[i];
+    s_r[i].pending_us = 0;
     if (!on) {
         if (atomic_load(&s_r[i].on)) ESP_LOGI(TAG, "%s off", s_cfg.name[i]);
         drive(i, false);
@@ -77,24 +89,24 @@ static void set_relay(int i, bool on)
         return;
     }
     if (p >= 0) {
+        // The newest command wins: a partner still waiting out its own pause
+        // must never switch on after this one.
+        s_r[p].pending_us = 0;
         if (atomic_load(&s_r[p].on)) {
             set_relay(p, false);
             publish(p); /* the partner's stop shows before the pause, not after it */
         }
         // A motor still turning when its polarity flips sends a current spike
-        // through the contacts; let it stop first.
-        // Checked again after each delay: a tick-rounded vTaskDelay can wake
-        // a tick early.
-        int64_t until = s_r[p].released_us + (int64_t)s_dead_ms * 1000;
-        while (s_r[p].released_us && esp_timer_get_time() < until) {
-            int64_t left_ms = (until - esp_timer_get_time()) / 1000 + 1;
-            vTaskDelay(pdMS_TO_TICKS(left_ms) + 1);
+        // through the contacts; let it stop first. The control task switches
+        // this relay on when the pause is over, and keeps serving commands
+        // and maximum on times meanwhile.
+        int64_t until = s_r[p].released_us ? s_r[p].released_us + (int64_t)s_dead_ms * 1000 : 0;
+        if (until > esp_timer_get_time()) {
+            s_r[i].pending_us = until;
+            return;
         }
     }
-    if (!atomic_load(&s_r[i].on)) ESP_LOGI(TAG, "%s on", s_cfg.name[i]);
-    drive(i, true);
-    // Each on restarts the clock, so a switch held on by repeated PUTs stays on.
-    s_r[i].off_at_us = (p >= 0 && s_max_run_s > 0) ? esp_timer_get_time() + (int64_t)s_max_run_s * 1000000 : 0;
+    switch_on(i);
 }
 
 static void control_task(void *arg)
@@ -106,6 +118,7 @@ static void control_task(void *arg)
         int64_t wake = next_publish > now ? next_publish : now;
         for (int i = 0; i < s_cfg.n; i++) {
             if (s_r[i].off_at_us && s_r[i].off_at_us < wake) wake = s_r[i].off_at_us;
+            if (s_r[i].pending_us && s_r[i].pending_us < wake) wake = s_r[i].pending_us;
         }
         TickType_t ticks = wake > now ? pdMS_TO_TICKS((wake - now) / 1000 + 1) : 0;
         cmd_t c;
@@ -119,6 +132,12 @@ static void control_task(void *arg)
         }
         now = esp_timer_get_time();
         for (int i = 0; i < s_cfg.n; i++) {
+            if (s_r[i].pending_us && now >= s_r[i].pending_us) {
+                // A tick-rounded wait can wake a tick early: set_relay
+                // checks the pause again and stays pending if it is not over.
+                set_relay(i, true);
+                if (!s_r[i].pending_us) publish(i);
+            }
             if (s_r[i].off_at_us && now >= s_r[i].off_at_us) {
                 ESP_LOGW(TAG, "%s: maximum on time reached", s_cfg.name[i]);
                 set_relay(i, false);
@@ -141,7 +160,7 @@ static bool post(int relay, bool on)
 }
 
 // On the stream task: parse, queue, return. The relay switches on the
-// control task, which may sleep through a reversal pause.
+// control task, after a reversal pause if one is due.
 static esp_err_t on_put(const char *path, const char *value_json, void *arg)
 {
     (void)path;

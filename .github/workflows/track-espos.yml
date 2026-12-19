@@ -140,7 +140,8 @@ jobs:
             AUTHORS=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...track-espos-$TAG" \
                         --jq '.commits[] | .commit.author.email, .commit.committer.email' \
                         | sort -u) || AUTHORS=unknown
-            if [ "$AUTHORS" != "$BOT" ]; then
+            # Empty: the branch is already in main (a merged earlier bump).
+            if [ -n "$AUTHORS" ] && [ "$AUTHORS" != "$BOT" ]; then
               echo "::error::track-espos-$TAG has no open PR but carries commits beyond" \
                    "the bump. Rename or delete that branch, then run this again."
               exit 1

@@ -255,9 +255,14 @@ jobs:
               # mirror advertising images the release does not have.
               snapshot="${RUNNER_TEMP}/release-assets-before"
               rm -rf "$snapshot"
-              git clone -q --depth 1 --branch release-assets \
-                "$remote" "$snapshot" 2>/dev/null \
-                || echo "::warning::could not snapshot release-assets; no rollback will be possible"
+              # No snapshot, no publish: without one a failed attach would
+              # leave the mirror advertising images the release lacks.
+              if ! git clone -q --depth 1 --branch release-assets \
+                     "$remote" "$snapshot" 2>/dev/null; then
+                echo "::error::could not snapshot release-assets; refusing to" \
+                     "publish without a way to roll it back"
+                exit 1
+              fi
               ;;
             2)
               echo "release-assets does not exist yet; creating it"
@@ -346,6 +351,9 @@ jobs:
           if [ "$count" -gt 0 ]; then
             gh release download "$TAG" --repo "$REPO" --pattern '*.bin' --dir "$backup"
           fi
+          # Only a download that finished may be put back: a partial file
+          # uploaded with --clobber would replace a good image with a cut one.
+          touch "${RUNNER_TEMP}/release-files-before-complete"
           echo "backed up $count image(s) already on $TAG"
 
       - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
@@ -409,7 +417,8 @@ jobs:
           # Put back the images the release held before this run, so a failed
           # rerun leaves it as complete as it was.
           backup="${RUNNER_TEMP}/release-files-before"
-          if compgen -G "$backup/*.bin" > /dev/null; then
+          if [ -f "${RUNNER_TEMP}/release-files-before-complete" ] &&
+             compgen -G "$backup/*.bin" > /dev/null; then
             echo "restoring the images $TAG held before this run"
             gh release upload "$TAG" --repo "$REPO" --clobber "$backup"/*.bin \
               || echo "::warning::could not restore the release's earlier images"
