@@ -19,10 +19,13 @@ Relay `n` is `electrical.switches.<name>.state`, a boolean. A PUT of `true`
 switches it on, `false` off; the device publishes the real state after every
 change and every 30 s. A relay without a name takes the board's hostname:
 `<hostname>Relay1`, `<hostname>Relay2`, ..., with only the hostname's letters
-and digits (`espos-e3b8` gives `espose3b8Relay1`). So two boards on one
-server never publish the same path, as long as their hostnames differ in
-their first 18 letters and digits (`relay-port` and `relayport` do not). Name
-the relays to get short, stable paths that a hostname change does not move.
+and digits (`espos-e3b8` gives `espose3b8Relay1`). A hostname that does not
+start with a letter falls back to the device ID, the last four hex digits of
+the MAC address: `2nd-board` on device `e3b8` gives `relaye3b81`. Boards named
+after their hostname never publish the same path, as long as the hostnames
+differ in their first 18 letters and digits (`relay-port` and `relayport` do
+not); boards on the ID fallback differ unless their IDs match. Name the relays
+to get short, stable paths that a hostname change does not move.
 
 ## Settings
 
