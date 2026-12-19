@@ -1,0 +1,154 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# CI builds the firmware, and a run takes minutes. One run per ref,
+# superseded ones cancelled: a new push to a branch makes the run already in
+# flight for it pointless. main keys on the commit so a merge's own run is
+# never cancelled by the push that follows it.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # The config generator rejects descriptors that would not fit NVS (key names
+  # are capped at 15 characters), so a bad relays.json fails here rather than at
+  # someone's flash step. The generator lives inside espos_config.
+  config-descriptor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - run: |
+          python3 espos/components/espos_config/tools/espos_gen_config.py \
+            --schema-out /tmp/schema.json --c-out /tmp/gen.c --h-out /tmp/keys.h \
+            main/config/relays.json
+
+  # The settings parser is plain C so it can run here, without a chip.
+  host-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          cc -Wall -Wextra -Werror -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -I main \
+            test/test_relay_cfg.c main/relay_cfg.c -o test_relay_cfg
+          ./test_relay_cfg
+
+  firmware:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The chips release-firmware.yml ships: the classic ESP32 of the
+        # LC-Relay boards.
+        target: [esp32]
+    steps:
+      # fetch-depth: 0 because the version baked into the image comes from
+      # `git describe`, and checkout's default depth of 1 fetches no tags in
+      # this repository or in the espOS submodule. Without it describe answers
+      # with a bare hash, espos_version.cmake rejects that and falls back to
+      # version.txt, so every build between two releases claims to BE that
+      # release; and the build log cannot say which espOS is in the image.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: read pinned IDF version
+        id: idf
+        run: echo "version=$(cat .idf-version)" >> "$GITHUB_OUTPUT"
+
+      # Docker Hub caps anonymous image pulls per runner IP, and the shared
+      # GitHub runners hit that cap often enough to fail whole matrix legs
+      # before they compile. Logging in gives the run an account's own
+      # allowance. Without the variable, or when the login itself fails (a
+      # revoked token, a fork without the secret), the pull is anonymous as
+      # before rather than the leg failing here.
+      - name: log in to Docker Hub
+        if: vars.DOCKERHUB_USERNAME != ''
+        continue-on-error: true
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # CMake generates a throwaway signing key when none is present, which is
+      # right for CI: these images are never released. A real release must
+      # restore the project key from a secret (espos/docs/ota.md) - a build
+      # signed with a per-run key installs over USB and then rejects every OTA.
+      - uses: espressif/esp-idf-ci-action@9d38657f3d789ca759b2b37aaf5ceffbc42c4f0d # v1
+        with:
+          esp_idf_version: ${{ steps.idf.outputs.version }}
+          target: ${{ matrix.target }}
+          # Kept as build.log for the warning gate below. pipefail, or tee's
+          # exit status would hide a failed build.
+          command: set -o pipefail; idf.py build 2>&1 | tee build.log
+
+      # Zero warnings is the gate (AGENTS.md), and idf.py build succeeds with
+      # compiler, linker and CMake warnings alike. The one expected warning is
+      # the development signing key above; CMake wraps its text over several
+      # lines, so each CMake warning is read with the lines that follow it.
+      # Registry components under managed_components/ are not ours to fix,
+      # and espOS pins their versions exactly, so a warning in one (esp_hosted
+      # 3.1.0 has an unused function) would block every espOS bump here.
+      # ESP-IDF also warns when the component manager needs a second pass
+      # because a manifest's rule names a Kconfig option the first pass did
+      # not have yet (esp_hosted 3.1.0's do on a fresh build): an empty
+      # warning from build.cmake, then "Missing kconfig option. Re-run".
+      # Only the retry is skipped; a retry that still fails is a fatal error.
+      - name: fail on build warnings
+        run: |
+          set -euo pipefail
+          found=$(sed 's/\x1b\[[0-9;]*[mK]//g' build.log | awk '
+            # ESP-IDF 6.1 checks its own esp_wifi and wpa_supplicant, which
+            # use each other private include directories, and warns in every
+            # esp32 build. Only that pair, in IDF own components, passes; the
+            # same check on a component of ours still fails the build.
+            function idf_wifi_pair(t,   root) {
+              if (!match(t, /^CMake Warning at [^ ]*\/tools\/cmake\/component_validation\.cmake:/)) return 0
+              root = substr(t, 18, RLENGTH - 17)
+              sub(/\/tools\/cmake\/component_validation\.cmake:$/, "", root)
+              if (index(t, "directory \047" root "/components/esp_wifi/") == 0 &&
+                  index(t, "directory \047" root "/components/wpa_supplicant/") == 0) return 0
+              return t ~ /belongs to component (esp_wifi|wpa_supplicant) but is being used by component (esp_wifi|wpa_supplicant)\./
+            }
+            pending {
+              text = text " " $0
+              # A CMake message ends at a blank line; its wrap depends on the path.
+              if ($0 ~ /^[ \t]*$/ || ++n == 8) {
+                gsub(/[ \t]+/, " ", text)
+                if (text !~ /generating a development RSA-3072 signing key/ && !idf_wifi_pair(text) &&
+                    text !~ /Missing kconfig option\. Re-run the build process/ &&
+                    text !~ /tools\/cmake\/build\.cmake:[0-9]+ \(message\): Call Stack/) print text
+                pending = 0
+              }
+              next
+            }
+            /CMake (Deprecation )?Warning/ { pending = 1; text = $0; n = 0; next }
+            /^[^: ]*\/managed_components\/[^: ]*:[0-9]+:([0-9]+:)? warning:/ { next }
+            /warning:/ { print }
+            END { if (pending) print text }
+          ')
+          if [ -n "$found" ]; then
+            printf '%s\n' "$found"
+            echo "::error::the ${{ matrix.target }} build has warnings"
+            exit 1
+          fi
+          echo "no build warnings"
+
+      # The web UI is a committed bundle in espOS (no Node here); this checks
+      # it was packed into the LittleFS image rather than left out silently.
+      - name: check the UI made it into the image
+        run: test -s build/storage.bin

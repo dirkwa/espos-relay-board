@@ -1,0 +1,46 @@
+language: en-US
+
+reviews:
+  profile: assertive
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    drafts: false
+    ignore_title_keywords:
+      - "chore: release"
+    ignore_usernames:
+      - "dependabot[bot]"
+      - "github-actions[bot]"
+
+  path_filters:
+    - "!managed_components/**"
+    - "!build*/**"
+    - "!espos/**"
+
+  path_instructions:
+    - path: "**/*"
+      instructions: |
+        espos-relay-board is ESP-IDF firmware on espOS (the espos/
+        submodule): every relay is a Signal K switch, and relays can be
+        paired so that both are never on together. The gate is a
+        warning-free build for every target in ci.yml and the host test of
+        the settings parser; behaviour is verified on hardware.
+
+        Flag: a pin switched anywhere but set_relay() on the control task;
+        any path by which both relays of a pair can be on at once, or the
+        reversal pause skipped; blocking work in a PUT or URI handler; a
+        relay restored to on after a reset; a generic fix (WiFi, config,
+        OTA, Signal K, web UI) made here instead of in espOS; a partition
+        table change presented as reaching fielded devices by OTA;
+        committed credentials or LAN addresses; comments that restate the
+        code; version bumps outside the release PR; AI attribution in
+        commits or PR text.
+
+knowledge_base:
+  linked_repositories:
+    - repository: signalk-espOS/espOS
+      instructions: >-
+        The runtime pinned as the espos/ submodule: the prologue
+        (cmake/espos_project.cmake), espos_sk (PUT handlers, publish),
+        espos_httpd (app endpoints), espos_config descriptors, and the reusable build-firmware.yml this repo's release
+        calls with the signing key and Docker Hub secrets.
