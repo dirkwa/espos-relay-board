@@ -63,7 +63,8 @@ normal.
    Espressif in Chrome or Edge.
 3. Click **Connect** and pick the adapter's serial port in the list. The
    console shows the chip (ESP32) once it is connected. If it does not
-   connect, repeat step 2 and try again.
+   connect, put the board into download mode again (section 2) and
+   click **Connect** once more.
 4. In the **Flash Address** field, replace `0x1000` with **`0x0`**. This
    matters: the merged image must start at address 0.
 5. Click **Add File** if there is no file row yet, then choose the
@@ -120,6 +121,6 @@ You need the adapter again only if the board no longer starts at all.
 | What you see | What to try |
 |---|---|
 | **Connect** finds no port | Another program (Arduino IDE, a serial monitor) may be holding the port: close it. On Windows, a CH340 or CP2102 adapter may need its driver. |
-| It connects but stops at "Connecting..." or times out | The board is not in download mode: repeat step 2 and click **Connect** again. Check that TXD and RXD are not swapped. |
+| It connects but stops at "Connecting..." or times out | The board is not in download mode: do section 2 again (hold IO0, tap EN, release IO0), then click **Connect** again. Check that TXD and RXD are not swapped. |
 | Programming fails halfway | Choose a lower **Baudrate** (115200) and try again. |
 | No `espOS-` WiFi network after the restart | Check that the flash address was `0x0` and that you used the `-merged.bin` file, then flash again. |
