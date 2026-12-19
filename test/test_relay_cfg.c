@@ -42,6 +42,10 @@ int main(void)
 
     ok("4", NULL, NULL, &c);
     assert(c.n == 1);
+    ok("32,33,25,26,27,4,2,3", "", "", &c);
+    assert(c.n == 8);
+    ok("32,33,", "", "", &c);
+    assert(c.n == 2);
 
     bad("", "", "", "no relay");
     bad("32,7", "", "", "GPIO 7");
@@ -50,6 +54,11 @@ int main(void)
     bad("1,2,3,4,5,12,13,14,15", "", "", "more than 8");
     bad("32,33", "a,b,c", "", "more names");
     bad("32,33", "up,up", "", "both named up");
+    ok("32", "abcdefghijklmnopqrstuvwx", "", &c);
+    assert(strcmp(c.name[0], "abcdefghijklmnopqrstuvwx") == 0 && c.partner[0] == -1);
+    bad("32", "abcdefghijklmnopqrstuvwxy", "", "not a usable name");
+    bad("0000000000000000000000005", "", "", "not a GPIO"); /* 24 zeros alone would read as GPIO 0 */
+    bad("32,33", "", "1-00000000000000000000002", "not <relay>-<relay>");
     bad("32,33", "9lives", "", "not a usable name");
     bad("32,33", "", "1-3", "does not exist");
     bad("32,33", "", "1-1", "itself");

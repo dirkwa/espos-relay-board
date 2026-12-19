@@ -241,7 +241,17 @@ static void load_config(void)
     // A bad setting leaves every relay unconfigured rather than guessing: the
     // device stays online, and GET /api/v1/app/relays says what to fix.
     if (!relay_cfg_parse(&s_cfg, pins, names, pairs, pin_ok, s_cfg_err, sizeof(s_cfg_err))) {
-        ESP_LOGE(TAG, "relay settings refused, no relay is driven: %s", s_cfg_err);
+        ESP_LOGE(TAG, "relay settings refused, no relay is switched: %s", s_cfg_err);
+        // Names or pairs may be what is wrong while the GPIOs are fine: then
+        // the relays are still held off rather than left to float.
+        relay_cfg_t pins_only;
+        if (relay_cfg_parse(&pins_only, pins, NULL, NULL, pin_ok, NULL, 0)) {
+            for (int i = 0; i < pins_only.n; i++) {
+                gpio_set_level(pins_only.pin[i], s_active_low);
+                gpio_config_t out = { .pin_bit_mask = 1ULL << pins_only.pin[i], .mode = GPIO_MODE_OUTPUT };
+                gpio_config(&out);
+            }
+        }
     }
 }
 

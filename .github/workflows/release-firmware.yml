@@ -370,7 +370,10 @@ jobs:
           # removing what this run created.
           if [ -f "${RUNNER_TEMP}/release-assets-was-absent" ]; then
             echo "release-assets did not exist before this run; deleting it"
-            git push -q --delete "$remote" release-assets \
+            # git push needs a repository to run in, even with a URL remote,
+            # and this step's workspace has none.
+            scratch=$(mktemp -d) && git -C "$scratch" init -q
+            git -C "$scratch" push -q --delete "$remote" release-assets \
               || echo "::warning::could not delete release-assets"
             exit 0
           fi

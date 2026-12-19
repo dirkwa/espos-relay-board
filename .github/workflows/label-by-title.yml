@@ -48,9 +48,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           NUMBER: ${{ github.event.pull_request.number }}
-          TITLE: ${{ github.event.pull_request.title }}
-          BODY: ${{ github.event.pull_request.body }}
         run: |
+          # The title and body as they are now, not as the event carried
+          # them: a re-run of an older event would otherwise relabel the PR
+          # from a title it no longer has.
+          pr=$(gh api "repos/$REPO/pulls/$NUMBER")
+          TITLE=$(jq -r .title <<< "$pr")
+          BODY=$(jq -r '.body // ""' <<< "$pr")
           # The labels this workflow owns, one of them at a time, so a title
           # edited from feat to fix swaps the label rather than adding one. A
           # type not listed gets none of them and lands under Other.

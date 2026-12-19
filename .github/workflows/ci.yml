@@ -41,7 +41,7 @@ jobs:
         with:
           persist-credentials: false
       - run: |
-          cc -Wall -Wextra -Werror -std=c11 -fsanitize=address,undefined -I main \
+          cc -Wall -Wextra -Werror -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -I main \
             test/test_relay_cfg.c main/relay_cfg.c -o test_relay_cfg
           ./test_relay_cfg
 

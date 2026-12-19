@@ -27,14 +27,16 @@ In the device's web UI, Config, **Relays**:
 |---|---|---|
 | Relay GPIOs | `32,33,25,26` | One GPIO per relay, up to 8. The default is the LC-Relay-ESP32-4R-A2, K1 to K4. |
 | Relay names | (empty) | Comma separated, in GPIO order; each names its Signal K path. |
-| Relays switch on a low level | off | For boards whose relays are on while the device is idle. |
+| Relays switch on a low level | off | On when a relay energizes on a low GPIO level, off when it energizes on a high level. |
 | Interlocked pairs | (empty) | e.g. `1-2,3-4`. Switching one relay of a pair on switches its partner off first. |
 | Reversal pause | 500 ms | How long both relays of a pair stay off before the other one closes. |
 | Pair maximum on time | 90 s | A paired relay switches off after this long; 0 for never. |
 
 GPIOs, names and pairs apply after a restart. A setting the firmware cannot use
 (a flash pin, a GPIO twice, a pair with a relay that does not exist) leaves
-every relay off, and `GET /api/v1/app/relays` says why.
+every relay off, and `GET /api/v1/app/relays` says why. Relays the firmware
+does not drive (before boot, or with GPIOs it refuses) depend on the board:
+its driver inputs need a resistor that holds them off.
 
 ### Example: two groups of blinds
 

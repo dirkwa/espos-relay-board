@@ -24,7 +24,11 @@ with relays on GPIOs. The reference board is the LC-Relay-ESP32-4R-A2
 - **Partition tables are fixed at the first USB flash.** OTA never rewrites
   them, so a change reaches only newly flashed boards.
 - **Build through `scripts/build.sh`** (espOS's locked, nice'd wrapper), one
-  build directory per target. Zero warnings.
+  build directory per target. Zero warnings in this repo's code and in espOS.
+  CI builds with `idf.py` in Espressif's container, and its gate lets through
+  only warnings that are not ours to fix: registry components under
+  `managed_components/`, IDF's own esp_wifi/wpa_supplicant include check, the
+  development signing key and the component manager's re-run notice.
 - **Never commit boat configuration** (WiFi credentials, server addresses) or
   the signing key. Site config lives in NVS.
 

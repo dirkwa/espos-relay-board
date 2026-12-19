@@ -9,7 +9,7 @@
     { "name": "names", "type": "string", "default": "", "maxLength": 200, "pattern": "^([a-zA-Z][a-zA-Z0-9]{0,23}(,[a-zA-Z][a-zA-Z0-9]{0,23}){0,7})?$",
       "title": "Relay names", "description": "Comma separated, in the order of the GPIOs. Each relay is electrical.switches.<name>.state. Empty or missing names become relay1, relay2, ..." },
     { "name": "active_low", "type": "bool", "default": false,
-      "title": "Relays switch on a low level", "description": "Turn this on when the relays are on while the device is idle." },
+      "title": "Relays switch on a low level", "description": "On when a relay energizes on a low GPIO level, off when it energizes on a high level." },
     { "name": "pairs", "type": "string", "default": "", "maxLength": 32, "pattern": "^([1-8]-[1-8](,[1-8]-[1-8]){0,3})?$",
       "title": "Interlocked pairs", "description": "Relays that must never be on together, such as up and down of a blind or a motor's two directions: \"1-2,3-4\". Switching one on switches its partner off first and waits the reversal pause." },
     { "name": "pair_dead_ms", "type": "int", "default": 500, "min": 100, "max": 5000, "unit": "ms",
