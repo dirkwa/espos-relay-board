@@ -54,8 +54,33 @@ static bool name_ok(const char *s)
     return true;
 }
 
-bool relay_cfg_parse(relay_cfg_t *cfg, const char *pins, const char *names, const char *pairs,
-                     bool (*pin_ok)(int pin), char *err, size_t err_len)
+#define HOST_PREFIX_MAX 18 /* leaves room for "Relay8" in RELAY_NAME_MAX */
+
+/* Letters and digits of s, at most max of them. */
+static void alnum_only(char *out, size_t max, const char *s)
+{
+    size_t n = 0;
+    for (; s && *s && n < max; s++) {
+        if (isalnum((unsigned char)*s)) out[n++] = *s;
+    }
+    out[n] = '\0';
+}
+
+void relay_default_name(char out[RELAY_NAME_MAX + 1], const char *host, const char *id, int n)
+{
+    char prefix[HOST_PREFIX_MAX + 1];
+    alnum_only(prefix, HOST_PREFIX_MAX, host);
+    if (isalpha((unsigned char)prefix[0])) {
+        snprintf(out, RELAY_NAME_MAX + 1, "%sRelay%d", prefix, n);
+        return;
+    }
+    char tag[9];
+    alnum_only(tag, sizeof(tag) - 1, id);
+    snprintf(out, RELAY_NAME_MAX + 1, "relay%s%d", tag, n);
+}
+
+bool relay_cfg_parse(relay_cfg_t *cfg, const char *pins, const char *names, const char *pairs, const char *host,
+                     const char *id, bool (*pin_ok)(int pin), char *err, size_t err_len)
 {
     memset(cfg, 0, sizeof(*cfg));
     for (int i = 0; i < RELAY_MAX; i++) cfg->partner[i] = -1;
@@ -85,7 +110,7 @@ bool relay_cfg_parse(relay_cfg_t *cfg, const char *pins, const char *names, cons
         strcpy(cfg->name[k++], f);
     }
     for (int i = 0; i < n; i++) {
-        if (!cfg->name[i][0]) snprintf(cfg->name[i], sizeof(cfg->name[i]), "relay%d", i + 1);
+        if (!cfg->name[i][0]) relay_default_name(cfg->name[i], host, id, i + 1);
         for (int j = 0; j < i; j++) {
             if (strcmp(cfg->name[i], cfg->name[j]) == 0) {
                 return fail(cfg, err, err_len, "relays %d and %d are both named %s", j + 1, i + 1, cfg->name[i]);

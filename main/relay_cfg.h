@@ -17,7 +17,15 @@ typedef struct {
     int partner[RELAY_MAX]; /* index of the interlocked relay, or -1 */
 } relay_cfg_t;
 
-/* pin_ok says whether the chip can drive a GPIO; NULL accepts any. On
- * failure the table is left empty and err names the first problem. */
-bool relay_cfg_parse(relay_cfg_t *cfg, const char *pins, const char *names, const char *pairs,
-                     bool (*pin_ok)(int pin), char *err, size_t err_len);
+/* The name of relay n (1-based) when none is set: <host>Relay<n>, where
+ * <host> is the hostname's letters and digits, at most 18 of them, so two
+ * boards on one server do not publish the same paths. A hostname that does
+ * not start with a letter gives relay<id><n>, with id the device id; no
+ * hostname and no id give relay<n>. */
+void relay_default_name(char out[RELAY_NAME_MAX + 1], const char *host, const char *id, int n);
+
+/* host and id make the default names (relay_default_name); pin_ok says
+ * whether the chip can drive a GPIO, NULL accepts any. On failure the table
+ * is left empty and err names the first problem. */
+bool relay_cfg_parse(relay_cfg_t *cfg, const char *pins, const char *names, const char *pairs, const char *host,
+                     const char *id, bool (*pin_ok)(int pin), char *err, size_t err_len);
